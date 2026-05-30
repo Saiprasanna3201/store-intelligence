@@ -1,0 +1,10 @@
+ultralytics==8.2.18
+opencv-python-headless==4.9.0.80
+numpy==1.26.4
+scipy==1.13.0
+torch==2.3.0
+torchvision==0.18.0
+torchreid==0.2.5
+jsonlines==4.0.0
+tqdm==4.66.4
+python-dotenv==1.0.1
