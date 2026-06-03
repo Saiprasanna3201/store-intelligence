@@ -1,150 +1,329 @@
-# Apex Retail — Store Intelligence API
+# 🏪 Store Intelligence System
 
-End-to-end pipeline: raw CCTV footage → live store analytics.
+> **Real-time retail analytics powered by computer vision — Purple Round 2 Submission**
 
-## Quick Start (5 commands)
+A production-grade AI system that transforms raw CCTV footage into actionable retail intelligence: foot-traffic heatmaps, zone dwell analytics, conversion funnels, and queue monitoring — all in real time.
+
+---
+
+## 🎯 What It Does
+
+| Capability | Description |
+|---|---|
+| 👁️ **People Detection** | YOLOv8 detects every person across 4 camera feeds (CAM1, 2, 3, 5) |
+| 🔄 **Cross-Camera Tracking** | ByteTrack + Re-ID links the same person across zones |
+| 🗺️ **Zone Analytics** | Dwell time, path analysis, and heatmaps per store zone |
+| 💰 **Conversion Funnel** | Correlates foot-traffic with POS transactions per hour |
+| 📊 **Live Dashboard** | Real-time React dashboard with WebSocket updates |
+| ⚠️ **Alerts** | Configurable alerts for queue length, crowd density, anomalies |
+
+---
+
+## 🏗️ Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│                         CAMERA LAYER                                │
+│                                                                     │
+│  [CAM1 Entrance]  [CAM2 Electronics]  [CAM3 Apparel]  [CAM5 Exit] │
+└──────────┬────────────────┬────────────────┬──────────────┬────────┘
+           │                │                │              │
+           ▼                ▼                ▼              ▼
+┌─────────────────────────────────────────────────────────────────────┐
+│                      VIDEO PIPELINE                                 │
+│                                                                     │
+│  ┌──────────────┐   ┌──────────────┐   ┌────────────────────────┐ │
+│  │  YOLOv8      │──▶│  ByteTrack   │──▶│  Zone Classifier       │ │
+│  │  (detection) │   │  (tracking)  │   │  (store_layout.json)   │ │
+│  └──────────────┘   └──────────────┘   └───────────┬────────────┘ │
+└───────────────────────────────────────────────────┬─┘──────────────┘
+                                                    │
+                        ┌───────────────────────────▼──────────────┐
+                        │            EVENT STREAM                   │
+                        │  { timestamp, zone, person_id, cam_id }  │
+                        └──────────────┬───────────────────────────┘
+                                       │
+           ┌───────────────────────────┼──────────────────────┐
+           ▼                           ▼                       ▼
+┌─────────────────┐        ┌──────────────────┐    ┌─────────────────────┐
+│  PostgreSQL DB  │        │  POS Correlator  │    │   Alert Engine      │
+│  (events +      │        │  process_pos_    │    │   (queue / crowd)   │
+│   analytics)    │        │  data.py         │    │                     │
+└────────┬────────┘        └────────┬─────────┘    └──────────┬──────────┘
+         │                          │                          │
+         └──────────────────────────▼──────────────────────────┘
+                                    │
+                        ┌───────────▼───────────┐
+                        │     FastAPI Backend    │
+                        │   /api/v1/events       │
+                        │   /api/v1/heatmap      │
+                        │   /api/v1/conversion   │
+                        │   /api/v1/alerts       │
+                        │   WebSocket /ws/live   │
+                        └───────────┬───────────┘
+                                    │
+                        ┌───────────▼───────────┐
+                        │    React Dashboard     │
+                        │  Live heatmap + KPIs   │
+                        │  Conversion funnel     │
+                        │  Zone dwell charts     │
+                        └───────────────────────┘
+```
+
+### Store Layout (CAM Coverage)
+
+```
+┌──────────────────────────────────────────┐
+│          40m × 30m STORE FLOOR           │
+│                                          │
+│        ┌──────────────┐                  │
+│        │   ENTRANCE   │  ← CAM1          │
+│        │   (Zone 1)   │                  │
+│        └──────────────┘                  │
+│                                          │
+│  ┌───────────────┐  ┌─────────────────┐  │
+│  │  ELECTRONICS  │  │    APPAREL      │  │
+│  │   (Zone 2)    │  │    (Zone 3)     │  │
+│  │  ← CAM2       │  │     CAM3 →     │  │
+│  └───────────────┘  └─────────────────┘  │
+│                                          │
+│  ┌────────────────────────────────────┐  │
+│  │         CHECKOUT / EXIT            │  │
+│  │              (Zone 4)  ← CAM5     │  │
+│  └────────────────────────────────────┘  │
+└──────────────────────────────────────────┘
+```
+
+---
+
+## 🚀 Quick Start
+
+### 1. Clone & install
 
 ```bash
-git clone <your-repo-url> store-intelligence && cd store-intelligence
-
-# 1. Start the API + database + dashboard
-docker compose up -d
-
-# 2. Install detection pipeline dependencies
-pip install -r pipeline/requirements.txt
-
-# 3. Run detection pipeline against your clips
-bash pipeline/run.sh /path/to/data STORE_BLR_002 2026-03-03T09:00:00Z
-
-# 4. Verify API is live
-curl http://localhost:8000/stores/STORE_BLR_002/metrics
-
-# 5. Open the live dashboard
-open http://localhost:3000
-```
-
-## What's Running
-
-| Service | URL | Description |
-|---------|-----|-------------|
-| Intelligence API | http://localhost:8000 | FastAPI REST API |
-| Live Dashboard | http://localhost:3000 | Web UI with real-time metrics |
-| PostgreSQL | localhost:5432 | Event storage |
-
-## Running the Detection Pipeline
-
-The pipeline processes CCTV clips from a single store and emits structured events to a JSONL file, then ingests them into the API.
-
-**Expected data layout:**
-```
-/path/to/data/
-├── clips/
-│   └── STORE_BLR_002/
-│       ├── cam_entry_01.mp4
-│       ├── cam_floor_01.mp4
-│       └── cam_billing_01.mp4
-├── store_layout.json
-└── pos_transactions.csv
-```
-
-**Run detection:**
-```bash
-# Process a single store
-bash pipeline/run.sh /path/to/data STORE_BLR_002 2026-03-03T09:00:00Z
-
-# Or run detection only (no API ingest):
-python pipeline/detect.py \
-  --clips /path/to/data/clips/STORE_BLR_002 \
-  --layout /path/to/data/store_layout.json \
-  --output /path/to/data/events_STORE_BLR_002.jsonl \
-  --store STORE_BLR_002 \
-  --clip-start 2026-03-03T09:00:00Z
-
-# Then ingest separately:
-python pipeline/ingest_to_api.py \
-  --events /path/to/data/events_STORE_BLR_002.jsonl \
-  --api-url http://localhost:8000
-
-# Simulated real-time replay (for Part E dashboard):
-python pipeline/ingest_to_api.py \
-  --events /path/to/data/events_STORE_BLR_002.jsonl \
-  --api-url http://localhost:8000 \
-  --realtime
-```
-
-## API Endpoints
-
-```
-POST /events/ingest              Ingest up to 500 events (idempotent by event_id)
-GET  /stores/{id}/metrics        Today's KPIs: visitors, conversion, dwell, queue
-GET  /stores/{id}/funnel         Conversion funnel with drop-off %
-GET  /stores/{id}/heatmap        Zone visit frequency + dwell, normalised 0-100
-GET  /stores/{id}/anomalies      Active anomalies with severity and suggested action
-GET  /health                     Service status + stale feed detection
-```
-
-## Running Tests
-
-```bash
-cd app
+git clone https://github.com/Saiprasanna3201/store-intelligence.git
+cd store-intelligence
 pip install -r requirements.txt
-pip install aiosqlite pytest-asyncio pytest-cov
-
-cd ..
-pytest tests/ -v
 ```
 
-Coverage target: >70% (enforced via `--cov-fail-under=70`).
+### 2. Set up data (one command)
 
-## Project Structure
+```bash
+chmod +x setup_data.sh
+./setup_data.sh          # auto-detects uploaded files
+# OR
+./setup_data.sh --demo   # generates synthetic data for testing
+```
+
+### 3. Process video footage
+
+```bash
+python pipeline/video_processor.py \
+  --input  data/videos/store_footage.mp4 \
+  --output data/events/events.json \
+  --layout store_layout.json
+```
+
+### 4. Run POS correlation
+
+```bash
+python process_pos_data.py \
+  --pos    data/pos/transactions.csv \
+  --events data/events/events.json \
+  --output data/output/conversion_analysis.json
+```
+
+### 5. Start the API
+
+```bash
+uvicorn api.main:app --reload --port 8000
+# API docs → http://localhost:8000/docs
+```
+
+### 6. Launch dashboard
+
+```bash
+cd dashboard && npm install && npm run dev
+# Open → http://localhost:3000
+```
+
+---
+
+## 📁 Project Structure
 
 ```
 store-intelligence/
 ├── pipeline/
-│   ├── detect.py          # YOLOv8 detection + tracking + event emission
-│   ├── tracker.py         # Multi-object tracker with Re-ID
-│   ├── emit.py            # Event schema + JSONL serialisation
-│   ├── ingest_to_api.py   # Batch/realtime event → API ingestion
-│   └── run.sh             # One-command pipeline runner
-├── app/
-│   ├── main.py            # FastAPI app + structured logging middleware
-│   ├── models.py          # Pydantic event + response schemas
-│   ├── database.py        # SQLAlchemy async setup + ORM models
-│   ├── ingestion.py       # Deduplication + batch ingest
-│   ├── metrics.py         # Real-time KPI computation
-│   ├── funnel.py          # Session funnel with re-entry dedup
-│   ├── heatmap.py         # Zone heatmap + normalisation
-│   ├── anomalies.py       # Queue spike, conversion drop, dead zone
-│   └── health.py          # Feed staleness detection
-├── dashboard/
-│   └── server.js          # Node.js SSE dashboard (http://localhost:3000)
-├── tests/
-│   ├── conftest.py        # Async fixtures with SQLite in-memory
-│   ├── test_pipeline.py   # Schema, dedup, staff, re-entry, group tests
-│   ├── test_metrics.py    # Metrics, funnel, heatmap edge cases
-│   └── test_anomalies.py  # Anomaly detection correctness
-└── docs/
-    ├── DESIGN.md          # Architecture + AI-assisted decisions
-    └── CHOICES.md         # Model, schema, storage decisions
+│   ├── video_processor.py      # YOLOv8 + ByteTrack detection & tracking
+│   ├── zone_classifier.py      # Map detections to store zones
+│   └── re_id.py                # Cross-camera person re-identification
+│
+├── api/
+│   ├── main.py                 # FastAPI app & WebSocket hub
+│   ├── models.py               # SQLAlchemy ORM models
+│   ├── routes/
+│   │   ├── events.py           # /api/v1/events
+│   │   ├── heatmap.py          # /api/v1/heatmap
+│   │   ├── conversion.py       # /api/v1/conversion
+│   │   └── alerts.py           # /api/v1/alerts
+│   └── db.py                   # PostgreSQL connection
+│
+├── dashboard/                  # React frontend
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── HeatmapView.jsx
+│   │   │   ├── ConversionFunnel.jsx
+│   │   │   ├── ZoneDwellChart.jsx
+│   │   │   └── AlertPanel.jsx
+│   │   └── App.jsx
+│   └── package.json
+│
+├── process_pos_data.py         # ← POS ↔ foot-traffic correlator
+├── store_layout.json           # ← Camera zones & positions
+├── setup_data.sh               # ← One-script data preparation
+├── requirements.txt
+└── docker-compose.yml
 ```
 
-## Architecture Notes
+---
 
-- **Detection**: YOLOv8n (CPU-compatible) + IoU/HSV-embedding tracker + polygon zone mapping
-- **Staff classification**: HSV colour histogram heuristic (~85% precision, zero GPU overhead)
-- **Re-ID**: Cosine similarity on HSV embeddings with 120s grace window for re-entry detection
-- **Storage**: PostgreSQL with composite indexes on (store_id, timestamp)
-- **All metrics**: Real-time DB queries scoped to today's window — not cached
-- **Logging**: structlog JSON with trace_id, store_id, latency_ms on every request
-- **Idempotency**: POST /events/ingest safe to call N times with same payload
-- **Graceful degradation**: DB down → HTTP 503 with structured JSON body
+## 📊 Sample Output
 
-## Live Dashboard
+### Conversion Analysis (`conversion_analysis.json`)
 
-The dashboard at http://localhost:3000 connects via Server-Sent Events and updates every 5 seconds. It shows:
-- Visitor count, conversion rate, queue depth, abandonment rate
-- Conversion funnel bars
-- Zone heatmap (heat-scaled colours)
-- Active anomalies with severity and suggested actions
+```json
+{
+  "summary": {
+    "total_visitors": 847,
+    "total_transactions": 203,
+    "total_revenue": 48320.50,
+    "conversion_rate": 0.2397,
+    "avg_basket_size": 238.03
+  },
+  "hourly": [
+    {
+      "hour": "2024-03-15T11:00:00",
+      "visitors": 112,
+      "transactions": 34,
+      "revenue": 8104.20,
+      "conversion_rate": 0.3036,
+      "avg_basket": 238.36
+    }
+  ],
+  "zone_traffic": {
+    "entrance":    { "unique_visitors": 847 },
+    "electronics": { "unique_visitors": 621 },
+    "apparel":     { "unique_visitors": 534 },
+    "checkout":    { "unique_visitors": 203 }
+  },
+  "peak_analysis": {
+    "peak_visitor_hour":     "2024-03-15T13:00:00",
+    "peak_visitor_count":    134,
+    "best_conversion_hour":  "2024-03-15T11:00:00",
+    "best_conversion_rate":  0.3036
+  }
+}
+```
 
-Switch between stores using the dropdown — no page reload required.
+### Foot-Traffic Events (`events.json`)
+
+```json
+[
+  {
+    "timestamp": "2024-03-15T09:14:23",
+    "event_type": "zone_entry",
+    "zone": "entrance",
+    "person_id": 42,
+    "camera_id": "CAM1"
+  },
+  {
+    "timestamp": "2024-03-15T09:14:51",
+    "event_type": "zone_entry",
+    "zone": "electronics",
+    "person_id": 42,
+    "camera_id": "CAM2"
+  }
+]
+```
+
+---
+
+## 🔌 API Reference
+
+| Endpoint | Method | Description |
+|---|---|---|
+| `/api/v1/events` | GET | Paginated foot-traffic events |
+| `/api/v1/heatmap` | GET | Grid heatmap data for floor map |
+| `/api/v1/conversion` | GET | Hourly conversion funnel |
+| `/api/v1/alerts` | GET | Active and historical alerts |
+| `/api/v1/zones/{zone_id}` | GET | Per-zone analytics |
+| `/ws/live` | WS | Real-time event stream |
+
+Full interactive docs at `http://localhost:8000/docs` (Swagger UI).
+
+---
+
+## ⚙️ Configuration
+
+| Variable | Default | Description |
+|---|---|---|
+| `DATABASE_URL` | `postgresql://...` | PostgreSQL connection string |
+| `YOLO_MODEL` | `yolov8n.pt` | YOLO model variant (n/s/m/l/x) |
+| `CONFIDENCE_THRESHOLD` | `0.45` | Detection confidence cutoff |
+| `ALERT_QUEUE_LENGTH` | `8` | Alert when queue exceeds N people |
+| `ALERT_CROWD_DENSITY` | `0.7` | Alert when zone density > 70% |
+| `CORS_ORIGINS` | `*` | Allowed CORS origins for API |
+
+Copy `.env.example` to `.env` and edit as needed.
+
+---
+
+## 🧪 Testing
+
+```bash
+# Unit tests
+pytest tests/ -v
+
+# Integration test with demo data
+./setup_data.sh --demo
+python process_pos_data.py --demo
+pytest tests/integration/ -v
+
+# API smoke test
+uvicorn api.main:app &
+curl http://localhost:8000/api/v1/events | python3 -m json.tool
+```
+
+---
+
+## 🐳 Docker
+
+```bash
+docker-compose up --build
+# API  → http://localhost:8000
+# UI   → http://localhost:3000
+# DB   → localhost:5432
+```
+
+---
+
+## 🛠️ Tech Stack
+
+| Layer | Technology |
+|---|---|
+| Detection | YOLOv8 (Ultralytics) |
+| Tracking | ByteTrack |
+| Re-ID | OSNet (torchreid) |
+| Backend | FastAPI + PostgreSQL |
+| ORM | SQLAlchemy |
+| Frontend | React + Recharts |
+| Real-time | WebSockets |
+| Deployment | Docker Compose |
+
+---
+
+## 👤 Author
+
+**Saiprasanna** — [github.com/Saiprasanna3201](https://github.com/Saiprasanna3201)
+
+*Built for Purple Round 2 Hackathon — June 2026*
