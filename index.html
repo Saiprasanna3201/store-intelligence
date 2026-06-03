@@ -1,0 +1,1035 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Store Intelligence — Retail Analytics Platform</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0c10;
+    --surface: #111418;
+    --surface2: #181c22;
+    --border: #1f252e;
+    --accent: #00e5a0;
+    --accent2: #ff6b35;
+    --accent3: #6c8fff;
+    --text: #e8edf5;
+    --text-muted: #5a6478;
+    --text-dim: #8a95aa;
+    --danger: #ff4560;
+    --warn: #ffa500;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 300;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9999;
+    opacity: 0.3;
+  }
+
+  /* ── HEADER ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 36px;
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    background: rgba(10,12,16,0.92);
+    backdrop-filter: blur(12px);
+    z-index: 100;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-family: 'Syne', sans-serif;
+    font-weight: 800;
+    font-size: 18px;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-icon {
+    width: 32px; height: 32px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 16px;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .header-meta {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+
+  .live-badge {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--accent);
+    background: rgba(0,229,160,0.08);
+    border: 1px solid rgba(0,229,160,0.2);
+    padding: 4px 10px;
+    border-radius: 20px;
+  }
+
+  .live-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--accent);
+    border-radius: 50%;
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.4; transform: scale(0.8); }
+  }
+
+  .store-select {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    padding: 6px 12px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+
+  /* ── MAIN LAYOUT ── */
+  .app {
+    display: grid;
+    grid-template-columns: 220px 1fr;
+    min-height: calc(100vh - 61px);
+  }
+
+  /* ── SIDEBAR ── */
+  aside {
+    border-right: 1px solid var(--border);
+    padding: 24px 0;
+    background: var(--surface);
+  }
+
+  .nav-section {
+    margin-bottom: 24px;
+  }
+
+  .nav-label {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    padding: 0 20px 8px;
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 20px;
+    font-size: 13px;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 2px solid transparent;
+  }
+
+  .nav-item:hover { color: var(--text); background: rgba(255,255,255,0.03); }
+
+  .nav-item.active {
+    color: var(--accent);
+    background: rgba(0,229,160,0.06);
+    border-left-color: var(--accent);
+  }
+
+  .nav-icon { font-size: 15px; width: 20px; text-align: center; }
+
+  .kpi-mini {
+    margin: 16px 14px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+  }
+
+  .kpi-mini-label { font-size: 10px; color: var(--text-muted); margin-bottom: 4px; font-family: 'DM Mono', monospace; }
+  .kpi-mini-val { font-family: 'Syne', sans-serif; font-size: 22px; font-weight: 700; }
+  .kpi-mini-val.up { color: var(--accent); }
+  .kpi-mini-val.dn { color: var(--danger); }
+  .kpi-mini-change { font-size: 10px; margin-top: 2px; }
+
+  /* ── MAIN CONTENT ── */
+  main {
+    padding: 28px 32px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  /* ── PAGE TITLE ── */
+  .page-title {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .page-title h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  .page-title h1 span { color: var(--accent); }
+
+  .date-range {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 6px;
+  }
+
+  /* ── KPI ROW ── */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
+  }
+
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color 0.2s;
+  }
+
+  .kpi-card::after {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 2px;
+    background: var(--card-accent, var(--accent));
+    opacity: 0.7;
+  }
+
+  .kpi-card:hover { border-color: rgba(255,255,255,0.12); }
+
+  .kpi-card-label {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 0.5px;
+    margin-bottom: 10px;
+  }
+
+  .kpi-card-val {
+    font-family: 'Syne', sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 6px;
+  }
+
+  .kpi-card-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .badge-up { color: var(--accent); }
+  .badge-dn { color: var(--danger); }
+
+  /* ── GRID 2-COL ── */
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+
+  .grid-3-1 {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+  }
+
+  /* ── CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 22px;
+  }
+
+  .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+
+  .card-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+  }
+
+  .card-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    background: rgba(0,229,160,0.1);
+    color: var(--accent);
+    border: 1px solid rgba(0,229,160,0.2);
+  }
+
+  /* ── HEATMAP ── */
+  .heatmap-container {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    background: #0d1017;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border);
+  }
+
+  /* Store floor SVG */
+  .floor-plan {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Heat blobs */
+  .heat-blob {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(28px);
+    mix-blend-mode: screen;
+    pointer-events: none;
+    animation: breathe 4s ease-in-out infinite alternate;
+  }
+
+  @keyframes breathe {
+    from { transform: scale(1); opacity: var(--base-op); }
+    to   { transform: scale(1.12); opacity: calc(var(--base-op) * 1.3); }
+  }
+
+  .heatmap-legend {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 10px;
+    font-size: 10px;
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+  }
+
+  .legend-bar {
+    width: 120px;
+    height: 6px;
+    border-radius: 3px;
+    background: linear-gradient(to right, #0d47a1, #1565c0, #00e676, #ffd600, #ff6f00, #e53935);
+  }
+
+  /* Zone labels */
+  .zone-label {
+    position: absolute;
+    font-family: 'DM Mono', monospace;
+    font-size: 9px;
+    color: rgba(255,255,255,0.4);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    background: rgba(0,0,0,0.5);
+    padding: 2px 5px;
+    border-radius: 3px;
+    pointer-events: none;
+  }
+
+  /* ── FUNNEL ── */
+  .funnel {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .funnel-step {
+    position: relative;
+  }
+
+  .funnel-bar-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 2px;
+  }
+
+  .funnel-label {
+    font-size: 11px;
+    color: var(--text-dim);
+    width: 110px;
+    flex-shrink: 0;
+  }
+
+  .funnel-bar-bg {
+    flex: 1;
+    height: 28px;
+    background: var(--surface2);
+    border-radius: 5px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .funnel-bar-fill {
+    height: 100%;
+    border-radius: 5px;
+    transition: width 1.2s cubic-bezier(0.23, 1, 0.32, 1);
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding-left: 10px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: rgba(0,0,0,0.8);
+    font-weight: 500;
+  }
+
+  .funnel-count {
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--text-muted);
+    width: 50px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  .funnel-drop {
+    font-size: 9px;
+    color: var(--danger);
+    margin-left: 120px;
+    font-family: 'DM Mono', monospace;
+    margin-bottom: 4px;
+    opacity: 0.7;
+  }
+
+  /* ── ZONE TRAFFIC TABLE ── */
+  .zone-table { width: 100%; border-collapse: collapse; }
+
+  .zone-table th {
+    text-align: left;
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.8px;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .zone-table td {
+    padding: 10px 0;
+    font-size: 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    vertical-align: middle;
+  }
+
+  .zone-table tr:last-child td { border-bottom: none; }
+
+  .zone-dot {
+    display: inline-block;
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    margin-right: 8px;
+  }
+
+  .sparkline-cell { display: flex; align-items: center; gap: 4px; }
+
+  .mini-spark {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 20px;
+  }
+
+  .mini-spark span {
+    width: 3px;
+    background: var(--accent3);
+    border-radius: 1px;
+    opacity: 0.7;
+    transition: height 0.3s;
+  }
+
+  .traffic-badge {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    padding: 2px 7px;
+    border-radius: 3px;
+  }
+
+  .traffic-badge.high { background: rgba(0,229,160,0.1); color: var(--accent); }
+  .traffic-badge.mid  { background: rgba(255,165,0,0.1); color: var(--warn); }
+  .traffic-badge.low  { background: rgba(255,69,96,0.1); color: var(--danger); }
+
+  /* ── CONVERSION JSON PANEL ── */
+  .json-panel {
+    background: #0d1117;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    line-height: 1.8;
+    overflow-x: auto;
+    max-height: 220px;
+    overflow-y: auto;
+  }
+
+  .json-key   { color: #6c8fff; }
+  .json-str   { color: #00e5a0; }
+  .json-num   { color: #ff9a3c; }
+  .json-bool  { color: #ff6b8a; }
+  .json-brace { color: #5a6478; }
+
+  /* ── TIMELINE CHART ── */
+  .timeline-wrap {
+    position: relative;
+    height: 130px;
+  }
+
+  canvas#trafficChart {
+    width: 100% !important;
+    height: 130px !important;
+  }
+
+  /* ── INSIGHTS ── */
+  .insights-list { display: flex; flex-direction: column; gap: 10px; }
+
+  .insight-item {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 12px;
+    background: var(--surface2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+
+  .insight-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+  .insight-title { font-weight: 500; color: var(--text); font-size: 12px; margin-bottom: 2px; }
+
+  /* ── SCROLL ANIMATIONS ── */
+  .fade-in {
+    opacity: 0;
+    transform: translateY(12px);
+    animation: fadeUp 0.5s ease forwards;
+  }
+
+  @keyframes fadeUp {
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .fade-in:nth-child(1) { animation-delay: 0.05s; }
+  .fade-in:nth-child(2) { animation-delay: 0.12s; }
+  .fade-in:nth-child(3) { animation-delay: 0.19s; }
+  .fade-in:nth-child(4) { animation-delay: 0.26s; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo">
+    <div class="logo-icon">📊</div>
+    Store<span>Intelligence</span>
+  </div>
+  <div class="header-meta">
+    <select class="store-select">
+      <option>Hyderabad — Banjara Hills</option>
+      <option>Mumbai — Andheri West</option>
+      <option>Bangalore — Koramangala</option>
+    </select>
+    <div class="live-badge">LIVE</div>
+  </div>
+</header>
+
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside>
+  <div class="nav-section">
+    <div class="nav-label">Analytics</div>
+    <div class="nav-item active"><span class="nav-icon">🗺️</span> Heatmap</div>
+    <div class="nav-item"><span class="nav-icon">📉</span> Conversion Funnel</div>
+    <div class="nav-item"><span class="nav-icon">🚶</span> Zone Traffic</div>
+    <div class="nav-item"><span class="nav-icon">📦</span> Product Zones</div>
+  </div>
+  <div class="nav-section">
+    <div class="nav-label">Reports</div>
+    <div class="nav-item"><span class="nav-icon">📋</span> Pipeline Output</div>
+    <div class="nav-item"><span class="nav-icon">🔗</span> Integrations</div>
+    <div class="nav-item"><span class="nav-icon">⚙️</span> Settings</div>
+  </div>
+
+  <div class="kpi-mini">
+    <div class="kpi-mini-label">TODAY'S FOOTFALL</div>
+    <div class="kpi-mini-val up" id="footfall-counter">0</div>
+    <div class="kpi-mini-change" style="color:var(--accent)">▲ 12.4% vs yesterday</div>
+  </div>
+
+  <div class="kpi-mini">
+    <div class="kpi-mini-label">DWELL TIME AVG</div>
+    <div class="kpi-mini-val" style="color:var(--accent3)">18m 42s</div>
+    <div class="kpi-mini-change" style="color:var(--text-muted)">▲ 2.1 min vs last week</div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main>
+
+  <!-- PAGE TITLE -->
+  <div class="page-title fade-in">
+    <div>
+      <h1>Store <span>Analytics</span> Dashboard</h1>
+      <div style="font-size:12px;color:var(--text-muted);margin-top:4px">Real-time retail intelligence — pipeline v2.4.1</div>
+    </div>
+    <div class="date-range">Jun 03, 2026 · 08:00–20:00</div>
+  </div>
+
+  <!-- KPI ROW -->
+  <div class="kpi-row">
+    <div class="kpi-card fade-in" style="--card-accent: var(--accent)">
+      <div class="kpi-card-label">TOTAL VISITORS</div>
+      <div class="kpi-card-val" style="color:var(--accent)">3,847</div>
+      <div class="kpi-card-sub"><span class="badge-up">▲ 12.4%</span> vs yesterday</div>
+    </div>
+    <div class="kpi-card fade-in" style="--card-accent: var(--accent3)">
+      <div class="kpi-card-label">CONVERSION RATE</div>
+      <div class="kpi-card-val" style="color:var(--accent3)">24.6%</div>
+      <div class="kpi-card-sub"><span class="badge-up">▲ 3.1%</span> vs last week</div>
+    </div>
+    <div class="kpi-card fade-in" style="--card-accent: var(--accent2)">
+      <div class="kpi-card-label">AVG BASKET VALUE</div>
+      <div class="kpi-card-val" style="color:var(--accent2)">₹1,284</div>
+      <div class="kpi-card-sub"><span class="badge-dn">▼ 4.2%</span> vs target</div>
+    </div>
+    <div class="kpi-card fade-in" style="--card-accent: #b06fff">
+      <div class="kpi-card-label">ZONE ENGAGEMENT</div>
+      <div class="kpi-card-val" style="color:#b06fff">7 / 9</div>
+      <div class="kpi-card-sub"><span class="badge-up">▲ 1</span> zone active</div>
+    </div>
+  </div>
+
+  <!-- HEATMAP + FUNNEL -->
+  <div class="grid-3-1 fade-in">
+
+    <!-- HEATMAP -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Floor Heatmap — Foot Traffic Density</div>
+        <div class="card-badge">LIVE</div>
+      </div>
+      <div class="heatmap-container" id="heatmap">
+        <!-- Floor SVG -->
+        <svg class="floor-plan" viewBox="0 0 800 450" xmlns="http://www.w3.org/2000/svg">
+          <rect width="800" height="450" fill="#0d1017"/>
+          <!-- Walls -->
+          <rect x="20" y="20" width="760" height="410" fill="none" stroke="#1f252e" stroke-width="2" rx="4"/>
+          <!-- Aisles -->
+          <line x1="270" y1="20" x2="270" y2="430" stroke="#181c22" stroke-width="1" stroke-dasharray="4,4"/>
+          <line x1="530" y1="20" x2="530" y2="430" stroke="#181c22" stroke-width="1" stroke-dasharray="4,4"/>
+          <line x1="20" y1="220" x2="780" y2="220" stroke="#181c22" stroke-width="1" stroke-dasharray="4,4"/>
+          <!-- Shelves -->
+          <rect x="40" y="60" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="40" y="90" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="40" y="120" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="290" y="60" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="290" y="90" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="290" y="120" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="550" y="60" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="550" y="90" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="550" y="120" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="40" y="250" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="40" y="280" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="40" y="310" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="290" y="250" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="290" y="280" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="550" y="250" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="550" y="280" width="200" height="14" fill="#1a2030" rx="2"/>
+          <rect x="550" y="310" width="200" height="14" fill="#1a2030" rx="2"/>
+          <!-- Checkout -->
+          <rect x="290" y="370" width="220" height="50" fill="#111820" stroke="#1f252e" rx="4"/>
+          <text x="400" y="401" fill="#2a3040" font-family="monospace" font-size="10" text-anchor="middle">CHECKOUT</text>
+          <!-- Entrance -->
+          <rect x="350" y="418" width="100" height="12" fill="#1a2a1a" rx="2"/>
+          <text x="400" y="428" fill="#1a3a1a" font-family="monospace" font-size="8" text-anchor="middle">ENTRANCE</text>
+        </svg>
+
+        <!-- Heat blobs (absolutely positioned) -->
+        <div class="heat-blob" style="width:180px;height:120px;left:2%;top:5%;background:radial-gradient(circle,rgba(255,100,0,0.8),transparent 70%);--base-op:0.75;animation-delay:0s"></div>
+        <div class="heat-blob" style="width:150px;height:100px;left:28%;top:3%;background:radial-gradient(circle,rgba(255,50,0,0.9),transparent 70%);--base-op:0.85;animation-delay:0.8s"></div>
+        <div class="heat-blob" style="width:200px;height:140px;left:55%;top:2%;background:radial-gradient(circle,rgba(255,200,0,0.6),transparent 70%);--base-op:0.6;animation-delay:1.4s"></div>
+        <div class="heat-blob" style="width:130px;height:100px;left:5%;top:52%;background:radial-gradient(circle,rgba(0,200,100,0.5),transparent 70%);--base-op:0.5;animation-delay:0.5s"></div>
+        <div class="heat-blob" style="width:160px;height:110px;left:30%;top:50%;background:radial-gradient(circle,rgba(255,150,0,0.7),transparent 70%);--base-op:0.65;animation-delay:1.2s"></div>
+        <div class="heat-blob" style="width:240px;height:160px;left:42%;top:68%;background:radial-gradient(circle,rgba(255,80,0,0.95),transparent 70%);--base-op:0.9;animation-delay:0.3s"></div>
+        <div class="heat-blob" style="width:100px;height:80px;left:67%;top:48%;background:radial-gradient(circle,rgba(0,150,255,0.4),transparent 70%);--base-op:0.4;animation-delay:1.8s"></div>
+
+        <!-- Zone labels -->
+        <div class="zone-label" style="left:3%;top:3%">Produce</div>
+        <div class="zone-label" style="left:35%;top:3%">Beverages</div>
+        <div class="zone-label" style="left:68%;top:3%">Snacks</div>
+        <div class="zone-label" style="left:3%;top:52%">Dairy</div>
+        <div class="zone-label" style="left:35%;top:52%">Personal Care</div>
+        <div class="zone-label" style="left:68%;top:52%">Frozen</div>
+        <div class="zone-label" style="left:40%;top:80%">Checkout</div>
+      </div>
+      <div class="heatmap-legend">
+        <span>Low</span>
+        <div class="legend-bar"></div>
+        <span>High</span>
+        <span style="margin-left:12px;color:#3a4455">·</span>
+        <span>Last updated: <span id="last-update" style="color:var(--accent)">just now</span></span>
+      </div>
+    </div>
+
+    <!-- FUNNEL -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Conversion Funnel</div>
+        <div style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace">TODAY</div>
+      </div>
+      <div class="funnel">
+        <div class="funnel-step">
+          <div class="funnel-bar-wrap">
+            <div class="funnel-label">Store Entry</div>
+            <div class="funnel-bar-bg">
+              <div class="funnel-bar-fill" style="width:100%;background:linear-gradient(90deg,#00e5a0,#00c47a)">3,847</div>
+            </div>
+            <div class="funnel-count">3,847</div>
+          </div>
+        </div>
+        <div class="funnel-step">
+          <div class="funnel-drop">▼ 18.2% drop-off</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-label">Product Zone</div>
+            <div class="funnel-bar-bg">
+              <div class="funnel-bar-fill" style="width:81.8%;background:linear-gradient(90deg,#6c8fff,#4a6bdd)">3,146</div>
+            </div>
+            <div class="funnel-count">3,146</div>
+          </div>
+        </div>
+        <div class="funnel-step">
+          <div class="funnel-drop">▼ 22.4% drop-off</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-label">Item Picked Up</div>
+            <div class="funnel-bar-bg">
+              <div class="funnel-bar-fill" style="width:63.5%;background:linear-gradient(90deg,#ffa500,#e08000)">2,441</div>
+            </div>
+            <div class="funnel-count">2,441</div>
+          </div>
+        </div>
+        <div class="funnel-step">
+          <div class="funnel-drop">▼ 29.7% drop-off</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-label">Checkout Queue</div>
+            <div class="funnel-bar-bg">
+              <div class="funnel-bar-fill" style="width:44.6%;background:linear-gradient(90deg,#ff6b35,#dd4a1a)">1,716</div>
+            </div>
+            <div class="funnel-count">1,716</div>
+          </div>
+        </div>
+        <div class="funnel-step">
+          <div class="funnel-drop">▼ 9.1% drop-off</div>
+          <div class="funnel-bar-wrap">
+            <div class="funnel-label">Purchase Made</div>
+            <div class="funnel-bar-bg">
+              <div class="funnel-bar-fill" style="width:40.6%;background:linear-gradient(90deg,#ff4560,#cc2240)">1,560</div>
+            </div>
+            <div class="funnel-count">1,560</div>
+          </div>
+        </div>
+
+        <div style="margin-top:14px;padding:12px;background:rgba(0,229,160,0.05);border:1px solid rgba(0,229,160,0.15);border-radius:8px;">
+          <div style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace;margin-bottom:4px">CONVERSION RATE</div>
+          <div style="font-family:'Syne',sans-serif;font-size:22px;font-weight:700;color:var(--accent)">40.6% <span style="font-size:13px;color:var(--text-muted);font-weight:400">entry → purchase</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ZONE TRAFFIC + TRAFFIC CHART -->
+  <div class="grid-2 fade-in">
+
+    <!-- ZONE TRAFFIC TABLE -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-title">Zone Traffic Analysis</div>
+        <div class="card-badge">9 ZONES</div>
+      </div>
+      <table class="zone-table">
+        <thead>
+          <tr>
+            <th>Zone</th>
+            <th>Visitors</th>
+            <th>Dwell</th>
+            <th>Trend</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="zone-dot" style="background:#ff4400"></span>Checkout</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text)">1,560</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text-dim)">4m 12s</td>
+            <td><div class="mini-spark"><span style="height:8px"></span><span style="height:14px"></span><span style="height:18px"></span><span style="height:20px"></span><span style="height:20px"></span></div></td>
+            <td><span class="traffic-badge high">HIGH</span></td>
+          </tr>
+          <tr>
+            <td><span class="zone-dot" style="background:#ff8800"></span>Beverages</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text)">1,240</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text-dim)">6m 30s</td>
+            <td><div class="mini-spark"><span style="height:14px"></span><span style="height:18px"></span><span style="height:16px"></span><span style="height:20px"></span><span style="height:18px"></span></div></td>
+            <td><span class="traffic-badge high">HIGH</span></td>
+          </tr>
+          <tr>
+            <td><span class="zone-dot" style="background:#ffcc00"></span>Produce</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text)">980</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text-dim)">8m 15s</td>
+            <td><div class="mini-spark"><span style="height:16px"></span><span style="height:12px"></span><span style="height:18px"></span><span style="height:14px"></span><span style="height:16px"></span></div></td>
+            <td><span class="traffic-badge high">HIGH</span></td>
+          </tr>
+          <tr>
+            <td><span class="zone-dot" style="background:#6c8fff"></span>Personal Care</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text)">720</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text-dim)">11m 04s</td>
+            <td><div class="mini-spark"><span style="height:10px"></span><span style="height:14px"></span><span style="height:12px"></span><span style="height:16px"></span><span style="height:14px"></span></div></td>
+            <td><span class="traffic-badge mid">MID</span></td>
+          </tr>
+          <tr>
+            <td><span class="zone-dot" style="background:#00e5a0"></span>Snacks</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text)">640</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text-dim)">5m 48s</td>
+            <td><div class="mini-spark"><span style="height:12px"></span><span style="height:10px"></span><span style="height:14px"></span><span style="height:12px"></span><span style="height:10px"></span></div></td>
+            <td><span class="traffic-badge mid">MID</span></td>
+          </tr>
+          <tr>
+            <td><span class="zone-dot" style="background:#ff6b8a"></span>Dairy</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text)">310</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text-dim)">3m 22s</td>
+            <td><div class="mini-spark"><span style="height:16px"></span><span style="height:10px"></span><span style="height:8px"></span><span style="height:10px"></span><span style="height:8px"></span></div></td>
+            <td><span class="traffic-badge low">LOW</span></td>
+          </tr>
+          <tr>
+            <td><span class="zone-dot" style="background:#4488ff"></span>Frozen</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text)">198</td>
+            <td style="font-family:'DM Mono',monospace;color:var(--text-dim)">2m 10s</td>
+            <td><div class="mini-spark"><span style="height:8px"></span><span style="height:8px"></span><span style="height:10px"></span><span style="height:8px"></span><span style="height:6px"></span></div></td>
+            <td><span class="traffic-badge low">LOW</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- RIGHT COLUMN: CHART + INSIGHTS -->
+    <div style="display:flex;flex-direction:column;gap:16px;">
+
+      <!-- HOURLY TRAFFIC CHART -->
+      <div class="card">
+        <div class="card-header">
+          <div class="card-title">Hourly Traffic Pattern</div>
+          <div style="font-size:10px;color:var(--text-muted);font-family:'DM Mono',monospace">08:00–20:00</div>
+        </div>
+        <div class="timeline-wrap">
+          <canvas id="trafficChart"></canvas>
+        </div>
+      </div>
+
+      <!-- AI INSIGHTS -->
+      <div class="card" style="flex:1">
+        <div class="card-header">
+          <div class="card-title">Pipeline Insights</div>
+          <div class="card-badge">AI</div>
+        </div>
+        <div class="insights-list">
+          <div class="insight-item">
+            <div class="insight-icon">🔥</div>
+            <div>
+              <div class="insight-title">Checkout bottleneck detected</div>
+              Avg wait time 4m 12s — 23% above threshold. Consider opening lane 4.
+            </div>
+          </div>
+          <div class="insight-item">
+            <div class="insight-icon">💡</div>
+            <div>
+              <div class="insight-title">Dairy zone under-trafficked</div>
+              310 visits vs 850 target. Promotional signage from Beverages aisle recommended.
+            </div>
+          </div>
+          <div class="insight-item">
+            <div class="insight-icon">📈</div>
+            <div>
+              <div class="insight-title">Beverages dwell time high</div>
+              +2.1 min vs last week. Cross-sell opportunity with Snacks zone.
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- CONVERSION JSON OUTPUT -->
+  <div class="card fade-in">
+    <div class="card-header">
+      <div class="card-title">Pipeline Output — Conversion Analysis JSON</div>
+      <div class="card-badge">PIPELINE v2.4.1</div>
+    </div>
+    <div class="json-panel">
+<span class="json-brace">{</span><br>
+&nbsp;&nbsp;<span class="json-key">"store_id"</span>: <span class="json-str">"HYD-BH-001"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"timestamp"</span>: <span class="json-str">"2026-06-03T20:00:00+05:30"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"pipeline_version"</span>: <span class="json-str">"2.4.1"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"footfall"</span>: <span class="json-num">3847</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"conversion_rate"</span>: <span class="json-num">0.406</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"avg_basket_value_inr"</span>: <span class="json-num">1284.5</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"funnel"</span>: <span class="json-brace">{</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="json-key">"store_entry"</span>: <span class="json-num">3847</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="json-key">"product_zone_engaged"</span>: <span class="json-num">3146</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="json-key">"item_picked_up"</span>: <span class="json-num">2441</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="json-key">"checkout_queue"</span>: <span class="json-num">1716</span>,<br>
+&nbsp;&nbsp;&nbsp;&nbsp;<span class="json-key">"purchase_completed"</span>: <span class="json-num">1560</span><br>
+&nbsp;&nbsp;<span class="json-brace">}</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"top_zone"</span>: <span class="json-str">"Checkout"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"underperforming_zone"</span>: <span class="json-str">"Dairy"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"anomaly_detected"</span>: <span class="json-bool">true</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"anomaly_type"</span>: <span class="json-str">"checkout_bottleneck"</span>,<br>
+&nbsp;&nbsp;<span class="json-key">"recommendation"</span>: <span class="json-str">"open_additional_checkout_lane"</span><br>
+<span class="json-brace">}</span>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- CHART.JS -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+  // Footfall counter animation
+  const target = 3847;
+  const el = document.getElementById('footfall-counter');
+  let current = 0;
+  const step = Math.ceil(target / 60);
+  const timer = setInterval(() => {
+    current = Math.min(current + step, target);
+    el.textContent = current.toLocaleString();
+    if (current >= target) clearInterval(timer);
+  }, 30);
+
+  // Last updated timer
+  let secs = 0;
+  setInterval(() => {
+    secs++;
+    const el2 = document.getElementById('last-update');
+    if (el2) el2.textContent = secs < 60 ? `${secs}s ago` : `${Math.floor(secs/60)}m ago`;
+  }, 1000);
+
+  // Hourly traffic chart
+  const ctx = document.getElementById('trafficChart').getContext('2d');
+  const hours = ['8am','9am','10am','11am','12pm','1pm','2pm','3pm','4pm','5pm','6pm','7pm','8pm'];
+  const data = [120, 280, 420, 510, 490, 380, 320, 360, 440, 520, 480, 390, 135];
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: hours,
+      datasets: [{
+        data: data,
+        borderColor: '#00e5a0',
+        backgroundColor: (context) => {
+          const chart = context.chart;
+          const {ctx: c, chartArea} = chart;
+          if (!chartArea) return 'transparent';
+          const gradient = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+          gradient.addColorStop(0, 'rgba(0,229,160,0.25)');
+          gradient.addColorStop(1, 'rgba(0,229,160,0.01)');
+          return gradient;
+        },
+        fill: true,
+        tension: 0.4,
+        pointRadius: 3,
+        pointBackgroundColor: '#00e5a0',
+        pointBorderColor: '#0a0c10',
+        pointBorderWidth: 2,
+        borderWidth: 2
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 1200, easing: 'easeInOutQuart' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#181c22',
+          borderColor: '#1f252e',
+          borderWidth: 1,
+          titleColor: '#5a6478',
+          bodyColor: '#00e5a0',
+          titleFont: { family: "'DM Mono', monospace", size: 10 },
+          bodyFont: { family: "'DM Mono', monospace", size: 12 },
+          callbacks: { label: ctx => ` ${ctx.raw} visitors` }
+        }
+      },
+      scales: {
+        x: {
+          grid: { color: '#1a1f28', drawBorder: false },
+          ticks: { color: '#3a4455', font: { family: "'DM Mono', monospace", size: 9 } }
+        },
+        y: {
+          grid: { color: '#1a1f28', drawBorder: false },
+          ticks: { color: '#3a4455', font: { family: "'DM Mono', monospace", size: 9 } }
+        }
+      }
+    }
+  });
+</script>
+</body>
+</html>
